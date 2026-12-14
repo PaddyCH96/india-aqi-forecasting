@@ -83,3 +83,23 @@ jobs:
               except HTTPError as error:
                   assert error.code == status, error
           PY
+
+      - name: Render the historical dashboard forecast
+        run: |
+          docker run --rm -i -e AQI_DB_URL=sqlite:////app/data/aqi_demo.db india-aqi:ci python - <<'PY'
+          from streamlit.testing.v1 import AppTest
+
+          from lib import forecasting_service
+
+          # Simulate a hot deploy that still has the pre-deploy module in memory.
+          del forecasting_service.get_short_range_forecast
+
+          app = AppTest.from_file("scripts/dashboard.py", default_timeout=90).run()
+          assert not app.exception, [item.message for item in app.exception]
+          messages = [item.value for item in app.info]
+          assert any(
+              "Historical forecast demo" in text and "01 July 2020" in text
+              and "02 July 2020 to 08 July 2020" in text
+              for text in messages
+          ), messages
+          PY
