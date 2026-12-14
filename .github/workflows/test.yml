@@ -56,3 +56,30 @@ jobs:
           curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:8501/_stcore/health
           curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:8000/health --output "$RUNNER_TEMP/aqi-health.json"
           python -c 'import json, sys; health = json.load(open(sys.argv[1])); assert health["status"] == "ok" and health["real_rows"] > 0, health' "$RUNNER_TEMP/aqi-health.json"
+
+
+          # Verify the published forecast against the dashboard demo values.
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from urllib.error import HTTPError
+          from urllib.request import urlopen
+
+          demo = json.loads(Path("data/forecasts.json").read_text())["cities"]["Delhi"]
+          endpoint = "http://127.0.0.1:8000/v2/forecast"
+          for days in (1, 3, 7, 14):
+              with urlopen(f"{endpoint}/Delhi?days={days}", timeout=20) as response:
+                  forecast = json.load(response)
+              assert forecast["city"] == "Delhi", forecast
+              assert forecast["days"] == days, forecast
+              assert forecast["last_date"] == demo["last_date"], forecast
+              assert forecast["last_observed"] == demo["last_observed"], forecast
+              assert forecast["forecast"] == demo["rows"][:days], forecast
+
+          for path, status in (("Delhi?days=2", 422), ("UnknownCity", 404)):
+              try:
+                  with urlopen(f"{endpoint}/{path}", timeout=20):
+                      raise AssertionError(f"Expected HTTP {status} for {path}")
+              except HTTPError as error:
+                  assert error.code == status, error
+          PY

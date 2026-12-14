@@ -55,9 +55,8 @@ FORECASTING_AVAILABLE = True
 FORECASTING_IMPORT_ERROR = ""
 try:
     from lib.forecasting_service import (
-        forecast_with_baseline,
+        get_short_range_forecast,
         load_backtest_results,
-        load_precomputed_forecast,
     )
 except Exception as _exc:  # noqa: BLE001
     FORECASTING_AVAILABLE = False
@@ -573,17 +572,7 @@ _city_bt = (_bt or {}).get("cities", {}).get(forecast_city, {})
 
 @st.cache_data(ttl=1800, show_spinner=False)
 def _cached_forecast(city, days, synthetic):
-    """Precomputed where available; fit on demand only if it is not.
-
-    Fitting one model per horizon takes tens of seconds on a small hosted
-    instance, so the bundled demo ships precomputed forecasts and this falls
-    back to fitting only when running against data they do not cover.
-    """
-    if not synthetic:
-        ready = load_precomputed_forecast(city, days)
-        if ready is not None:
-            return ready
-    return forecast_with_baseline(city, days=days, use_synthetic=synthetic)
+    return get_short_range_forecast(city, days=days, use_synthetic=synthetic)
 
 
 with st.spinner(f"Preparing {horizon_days}-day forecast for {forecast_city}..."):
