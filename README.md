@@ -77,7 +77,7 @@ week, historical AQI alone is close to unpredictable, and meteorological inputs
 - **6-page analytics dashboard** — Executive summary, trends, pollutant drill-down, city deep-dive, data quality, ML forecasting
 - **Direct per-horizon XGBoost models** — 66 leakage-checked features per city, one model per forecast horizon, benchmarked against persistence and climatology
 - **Data provenance** — Every row tagged as real/synthetic with source tracking
-- **REST API** — FastAPI with `/forecast/{city}`, `/validate/{city}`, `/data/freshness`
+- **REST API** — FastAPI with `/v2/forecast/{city}?days=7` for the dashboard’s XGBoost forecast and persistence baseline. Supported horizons are 1, 3, 7, and 14 days. The response includes the last observed AQI date. The legacy `/forecast/{city}` endpoint is deprecated and retains its original response.
 - **159 tests** across 10 files, including regression tests that fail if target leakage returns
 - **Runs three ways** — hosted on Streamlit Cloud with zero setup, `docker compose up` for the full PostgreSQL stack, or a bare clone against the bundled SQLite database
 
