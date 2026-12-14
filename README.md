@@ -48,6 +48,10 @@ Each cell shows XGBoost MAPE / persistence MAPE in percent. Persistence had lowe
 
 The bundled forecasts are historical demonstrations anchored to observed CPCB data through July 2020. Synthetic data through 2024 can be enabled separately.
 
+### Delhi weather experiment
+
+A separate paired test added lagged ERA5 weather to the AQI-only XGBoost benchmark. Weather-aware MAE was about 2% higher at both horizons, so the dashboard and API continue to use the existing model. See the [Delhi weather benchmark](docs/delhi_weather_benchmark.md) for the comparison, data, and reproduction command.
+
 ### Why an earlier version claimed 0.8–3.2%
 
 Two engineered features leaked the target into the inputs:
