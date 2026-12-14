@@ -159,8 +159,7 @@ Real rows are shown by default; synthetic rows are excluded until you tick
 That separation is enforced in SQL, not assumed.
 
 The larger hourly and station-level extracts (`city_hour.csv` at 707,875 rows,
-`station_hour.csv` at ~4M) are not committed — they are too large for the repo. The
-26-city, 700K-record figures in Key Results come from those full extracts.
+`station_hour.csv` at ~4M) are not committed — they are too large for the repo. The headline record count comes from the full extracts.
 
 **Data attribution:** air quality measurements are published by the Central Pollution
 Control Board (CPCB), Government of India.
@@ -222,7 +221,7 @@ The SQLite demo is selected automatically when `AQI_DB_URL` is unset.
 
 ## Key Insights
 
-- **Delhi is an extreme outlier** — mean AQI 259.5 is 2.7× higher than the next worst city
+- **Delhi is an extreme outlier** — mean AQI 259.5 is about 1.85× Kolkata’s 140.6 in the exploratory dataset
 - **PM2.5 and AQI have a same-day correlation of 0.97** in the exploratory analysis
 - **Mumbai has a monitoring crisis** — 61% of daily AQI records missing, worst of 26 cities
 - **Winter pollution penalty varies by geography** — 2.5× in the north, 1.3× in the south
