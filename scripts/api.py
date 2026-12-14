@@ -7,6 +7,8 @@ Endpoints support a `use_synthetic` query parameter:
 
 import os
 import sys
+from datetime import date
+from typing import Literal
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if REPO_ROOT not in sys.path:
@@ -59,6 +61,23 @@ class ForecastResponse(BaseModel):
     forecast: list[ForecastPoint]
 
 
+class ShortRangeForecastPoint(BaseModel):
+    date: date
+    horizon: int
+    prediction: float
+    persistence: float
+
+
+class ShortRangeForecastResponse(BaseModel):
+    city: str
+    days: int
+    model: Literal["XGBoost"] = "XGBoost"
+    last_date: date
+    last_observed: float
+    synthetic_data_included: bool
+    forecast: list[ShortRangeForecastPoint]
+
+
 class ValidationResponse(BaseModel):
     city: str
     mape: float
@@ -97,7 +116,35 @@ def list_cities(use_synthetic: bool = Query(False)):
     return {"cities": cities, "count": len(cities)}
 
 
-@app.get("/forecast/{city}", response_model=ForecastResponse)
+@app.get("/v2/forecast/{city}", response_model=ShortRangeForecastResponse)
+def get_short_range_aqi_forecast(
+    city: str,
+    days: int = Query(7),
+    use_synthetic: bool = Query(False),
+):
+    """Return the dashboard's direct XGBoost forecast and persistence baseline."""
+    from lib.forecasting_service import get_short_range_forecast
+
+    if days not in (1, 3, 7, 14):
+        raise HTTPException(422, "days must be one of 1, 3, 7, or 14")
+
+    result = get_short_range_forecast(city, days=days, use_synthetic=use_synthetic, engine=engine)
+    if result is None:
+        raise HTTPException(404, f"No complete {days}-day AQI forecast available for {city}")
+
+    forecast = result["forecast"].copy()
+    forecast["date"] = forecast["date"].dt.date
+    return {
+        "city": result["city"],
+        "days": days,
+        "last_date": result["last_date"].date(),
+        "last_observed": result["last_observed"],
+        "synthetic_data_included": use_synthetic,
+        "forecast": forecast.to_dict(orient="records"),
+    }
+
+
+@app.get("/forecast/{city}", response_model=ForecastResponse, deprecated=True)
 def get_forecast(city: str, use_synthetic: bool = Query(False)):
     """Generate AQI forecast for a city.
     
