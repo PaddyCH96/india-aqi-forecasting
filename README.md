@@ -10,7 +10,7 @@
     <a href="https://github.com/PaddyCH96/india-aqi-forecasting/actions/workflows/test.yml">
       <img alt="Tests" src="https://github.com/PaddyCH96/india-aqi-forecasting/actions/workflows/test.yml/badge.svg"></a>
     <img alt="Tests count" src="https://img.shields.io/badge/tests-159%20passing-brightgreen">
-    <img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-blue?logo=python&logoColor=white">
+    <img alt="Python" src="https://img.shields.io/badge/python-3.12%2B-blue?logo=python&logoColor=white">
     <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-yellow"></a>
   </p>
   <p align="center">
