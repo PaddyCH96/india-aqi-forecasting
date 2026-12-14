@@ -2,7 +2,7 @@
 
 ---
 
-## 1. Delhi is an extreme outlier — 2.7× more polluted than any other major Indian city
+## 1. Delhi is an extreme outlier — highest mean AQI in the dataset
 
 **Evidence:**
 - Mean AQI: Delhi 259.5 (next: Kolkata 140.6, Lucknow 137.7)
@@ -14,15 +14,9 @@
 
 ---
 
-## 2. PM2.5 alone explains ~94% of AQI variance — most pollutants are redundant for forecasting
+## 2. PM2.5 and AQI are strongly associated on the same day
 
-**Evidence:**
-- PM2.5 ↔ AQI correlation: r = 0.97
-- PM2.5 ↔ O3 correlation: r = 0.08 (near-zero — different formation mechanisms)
-- AQI is a composite index; PM2.5 weight dominates the calculation
-- XGBoost models using only PM2.5 + temporal features achieve sub-3% MAPE
-
-**Why it matters:** For practical forecasting, you don't need the full 12-pollutant panel. A single PM2.5 sensor + calendar features gives you 97% of predictive power. This dramatically simplifies sensor deployment requirements for cities that currently lack comprehensive monitoring.
+The exploratory correlation between PM2.5 and AQI was **0.97**. This measures a same-day relationship. Forecasting value would need to be measured using lagged PM2.5 on held-out observations.
 
 ---
 
@@ -32,8 +26,6 @@
 - Mumbai AQI coverage: 38.6% (vs Delhi 99.5%, Bengaluru 95.1%)
 - Mumbai hourly AQI coverage: 37.7%
 - Only CO is well-measured (98.8%) — all other pollutants have ~40% or less
-- Result: only 227 usable training samples for ML (vs 1,300+ for other cities)
-- Despite this, XGBoost achieves 2.9% MAPE — the model works, but the underlying data is fragile
 
 **Why it matters:** India's financial capital has the worst air quality monitoring of any major city. Policy decisions about Mumbai's air quality are being made with 60% less data than comparable cities. The gap isn't just about sensors — it's about the ability to make evidence-based decisions. This is a monitoring infrastructure failure, not a data collection oversight.
 
@@ -52,13 +44,8 @@
 
 ---
 
-## 5. XGBoost with feature engineering achieves 0.8–3.2% MAPE — data quality is the primary accuracy constraint, not model choice
+## 5. Persistence led the XGBoost benchmark
 
-**Evidence:**
-- Cities with >1,300 training days: MAPE 0.8–1.0% (Bengaluru, Chennai, Hyderabad, Delhi)
-- Cities with <250 training days: MAPE 2.9–3.2% (Mumbai, Kolkata)
-- Moving average baseline: 12–25% MAPE
-- Seasonal naive baseline: 31–64% MAPE
-- Random Forest and XGBoost perform near-identically on well-sampled cities
+Persistence had lower MAPE in 20 of 24 city–horizon comparisons. XGBoost had lower MAPE for Delhi at 1 and 3 days and Kolkata at 1 and 14 days. These are point estimates from historical backtests.
 
-**Why it matters:** The limiting factor isn't model sophistication — it's data coverage. A simple XGBoost with smart features outperforms complex architectures when data is clean and abundant. The best way to improve forecasting isn't a better model — it's better monitoring. For cities improving their sensor networks, the ROI on one additional year of data far exceeds the ROI on hyperparameter tuning.
+See the [evaluation report](docs/ml_evaluation_report.md) for the full comparison and the [saved backtest](data/backtest_results.json) for per-cell sample counts.
