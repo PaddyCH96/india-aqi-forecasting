@@ -167,11 +167,11 @@ Three data sources converge into a unified pipeline:
 │  ┌─────────────────────────────────────────────────────────┐   │
 │  │  5. Inference (lib/forecasting_service.py)              │   │
 │  │                                                         │   │
-│  │  train_and_save_model() → Train + pickle to disk        │   │
-│  │  predict_future()       → Generate N-day forecast       │   │
-│  │  get_forecast_for_dashboard()→ Dashboard-ready JSON    │   │
+│  │  forecast_with_baseline() → Direct XGBoost + persistence        │   │
+│  │  load_precomputed_forecast() → Bundled historical demo       │   │
+│  │  get_short_range_forecast() → Shared dashboard/API path    │   │
 │  │  list_trained_models()  → Inventory saved models        │   │
-│  │  load_model()           → Load pickled model            │   │
+│  │  load_backtest_results()    → Historical test metrics            │   │
 │  │                                                         │   │
 │  │  Models stored in models/ directory (*.pkl)             │   │
 │  │  One model per city, trained on-demand or pre-trained   │   │
@@ -201,7 +201,7 @@ Three data sources converge into a unified pipeline:
 │  ├─────────────────────────┤    ├──────────────────────────┤   │
 │  │  Page 1: Executive      │    │  GET /health            │   │
 │  │         Summary         │    │  GET /cities            │   │
-│  │  Page 2: Historical     │    │  GET /forecast/{city}   │   │
+│  │  Page 2: Historical     │    │  GET /v2/forecast/{city}   │   │
 │  │         Trends          │    │  GET /validate/{city}   │   │
 │  │  Page 3: Pollutant      │    │  GET /data/freshness    │   │
 │  │         Drill-Down      │    └──────────────────────────┘   │

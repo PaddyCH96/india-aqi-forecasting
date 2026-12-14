@@ -25,7 +25,7 @@
 
 > **Try it first:** the [live dashboard](https://india-aqi-forecasting-ujpesuvlw7zjgysapt8ff8.streamlit.app) runs on the bundled demo database —
 > 29,531 real CPCB daily records across 26 cities and 78,774 hourly readings, with
-> six trained XGBoost models. No signup, no setup.
+> precomputed XGBoost forecasts for the historical demo. No signup or setup.
 
 ---
 
@@ -36,21 +36,17 @@ periods — never on data the models trained on. **Persistence** means simply
 assuming tomorrow looks like today.
 
 | City | 1 day | 3 days | 7 days | 14 days |
-|---|:--:|:--:|:--:|:--:|
-| | model / persistence | model / persistence | model / persistence | model / persistence |
-| Bengaluru | 11 / 10 | 17 / 15 | 19 / 18 | 21 / 19 |
-| Mumbai | 13 / 13 | 36 / 25 | 33 / 27 | 46 / 31 |
-| Hyderabad | 14 / 13 | 32 / 24 | 35 / 30 | 41 / 32 |
-| Delhi | **15 / 16** | 31 / 31 | 37 / 36 | 47 / 40 |
-| Kolkata | 17 / 17 | 39 / 27 | 36 / 31 | **37 / 38** |
-| Chennai | 23 / 18 | 41 / 27 | 48 / 31 | 49 / 33 |
+|---|---:|---:|---:|---:|
+| Delhi | 15.07 / 16.25 | 30.61 / 31.30 | 37.02 / 36.27 | 47.14 / 39.79 |
+| Mumbai | 13.28 / 13.12 | 36.27 / 24.66 | 33.24 / 26.78 | 46.30 / 31.13 |
+| Bengaluru | 11.22 / 10.03 | 17.08 / 15.40 | 18.61 / 17.52 | 21.37 / 19.21 |
+| Chennai | 22.86 / 17.77 | 41.46 / 26.55 | 47.62 / 30.66 | 49.02 / 32.64 |
+| Hyderabad | 14.44 / 12.66 | 32.02 / 24.41 | 35.32 / 30.45 | 41.28 / 31.95 |
+| Kolkata | 17.33 / 17.47 | 39.01 / 27.49 | 36.39 / 30.67 | 36.93 / 38.27 |
 
-**The headline finding is a negative one, and it is the point of the project.**
-Persistence is a very strong baseline for daily city-level AQI. Across six
-cities and four horizons, gradient boosting beat it reliably only for Delhi at
-one to three days. Three attempts to improve on that — removing target leakage,
-training one model per horizon, and predicting the change rather than the level
-— did not overturn it.
+Each cell shows XGBoost MAPE / persistence MAPE in percent. Persistence had lower MAPE in 20 of 24 city–horizon comparisons. XGBoost had lower MAPE for Delhi at 1 and 3 days and Kolkata at 1 and 14 days. These are point estimates from historical backtests. See the [evaluation report](docs/ml_evaluation_report.md) for methodology and the [saved values](data/backtest_results.json) for sample counts.
+
+The bundled forecasts are historical demonstrations anchored to observed CPCB data through July 2020. Synthetic data through 2024 can be enabled separately.
 
 ### Why an earlier version claimed 0.8–3.2%
 
@@ -65,10 +61,6 @@ The forecast also held every feature at its last observed value, returning the
 same number for every future day. Both are fixed, and
 [`tests/test_backtesting.py`](tests/test_backtesting.py) fails if either
 regresses.
-
-What the honest numbers say: short-range forecasting has real signal; beyond a
-week, historical AQI alone is close to unpredictable, and meteorological inputs
-— not more trees — are what is missing.
 
 ---
 
@@ -102,7 +94,7 @@ week, historical AQI alone is close to unpredictable, and meteorological inputs
                   │                │
          ┌────────▼───┐    ┌──────▼────────┐
          │  Dashboards │    │  FastAPI API  │
-         │  Streamlit  │    │  /forecast    │
+         │  Streamlit  │    │  /v2/forecast │
          │  :8501      │    │  /validate    │
          └──────┬──────┘    └──────┬────────┘
                 │                  │
@@ -167,8 +159,7 @@ Real rows are shown by default; synthetic rows are excluded until you tick
 That separation is enforced in SQL, not assumed.
 
 The larger hourly and station-level extracts (`city_hour.csv` at 707,875 rows,
-`station_hour.csv` at ~4M) are not committed — they are too large for the repo. The
-26-city, 700K-record figures in Key Results come from those full extracts.
+`station_hour.csv` at ~4M) are not committed — they are too large for the repo. The headline record count comes from the full extracts.
 
 **Data attribution:** air quality measurements are published by the Central Pollution
 Control Board (CPCB), Government of India.
@@ -192,13 +183,26 @@ PostgreSQL instances expire after 30 days.
 ### Local Setup
 
 ```bash
-python3 -m venv venv && source venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-createdb india_air_quality
-python scripts/seed_data.py     # bootstraps from CSV or generates synthetic
+# From the repository root, using Python 3.12
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 streamlit run scripts/dashboard.py
 ```
+
+For the API, activate the same environment in another terminal and run:
+
+```bash
+uvicorn scripts.api:app --host 127.0.0.1 --port 8000
+```
+
+With the API running, fetch the three-day historical demo for Delhi:
+
+```bash
+curl -fsS 'http://127.0.0.1:8000/v2/forecast/Delhi?days=3'
+```
+
+The SQLite demo is selected automatically when `AQI_DB_URL` is unset.
 
 ---
 
@@ -211,17 +215,16 @@ streamlit run scripts/dashboard.py
 | 3 | Pollutant Drill-Down | Per-pollutant distributions, 9×9 correlation matrix, diurnal patterns |
 | 4 | City Deep-Dive | Single-city history, year-over-year bars, pollutant summary table |
 | 5 | Data Quality | Missing data heatmap, completeness warnings by city |
-| 6 | Forecasting | 24h–336h XGBoost forecast with confidence bands + AQI alerts |
+| 6 | Forecasting | 1-, 3-, 7-, and 14-day XGBoost forecasts, persistence baseline, and measured backtest errors |
 
 ---
 
 ## Key Insights
 
-- **Delhi is an extreme outlier** — mean AQI 259.5 is 2.7× higher than the next worst city
-- **PM2.5 alone predicts AQI with r=0.97** — other pollutants are largely redundant for forecasting
+- **Delhi is an extreme outlier** — mean AQI 259.5 is about 1.85× Kolkata’s 140.6 in the exploratory dataset
+- **PM2.5 and AQI have a same-day correlation of 0.97** in the exploratory analysis
 - **Mumbai has a monitoring crisis** — 61% of daily AQI records missing, worst of 26 cities
 - **Winter pollution penalty varies by geography** — 2.5× in the north, 1.3× in the south
-- **Data quality determines accuracy** — not model choice. Better monitoring > better algorithms
 
 ---
 

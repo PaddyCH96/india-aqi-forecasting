@@ -212,42 +212,20 @@ Rebuilt properly — one model per horizon, calendar features advanced to the
 date being predicted, rolling-origin backtests scored over held-out blocks of
 90 days — the picture changes completely:
 
-| Days ahead | Model error | Persistence baseline | Verdict |
-|---|---|---|---|
-| 1 day | ~15% | ~16% | Model marginally ahead |
-| 3 days | ~31% | ~31% | Level |
-| 7 days | ~37% | ~36% | Baseline ahead |
-| 14 days | ~47% | ~40% | Baseline clearly ahead |
+| Days ahead | XGBoost MAPE | Persistence MAPE |
+|---|---:|---:|
+| 1 day | 15.07% | 16.25% |
+| 3 days | 30.61% | 31.30% |
+| 7 days | 37.02% | 36.27% |
+| 14 days | 47.14% | 39.79% |
 
-*(Delhi; full per-city figures in the Forecasting section below.)*
+*Delhi results from the saved backtest.*
 
-**Persistence** — simply assuming tomorrow looks like today — is a remarkably
-strong baseline for daily AQI, and across six cities the machine learning model
-beat it reliably only for Delhi at one to three days. Three separate attempts
-to improve on it (removing the leakage, direct per-horizon models, and
-predicting the change rather than the level) did not overturn that.
-
-### Why report a negative result
-
-Because it is the true one, and because a model that cannot beat "tomorrow is
-like today" is not adding value no matter how sophisticated it looks. The
-honest conclusion for this data is:
-
-1. **Short-range forecasting works.** One to three days out, there is real
-   signal beyond persistence.
-2. **Beyond a week, daily city-level AQI is close to unpredictable** from
-   historical readings alone. Meteorological inputs — wind, temperature
-   inversion, rainfall — are what the model is missing, not more trees.
-3. **Data quality determines accuracy far more than model choice.** Mumbai has
-   61% of daily AQI records missing; no algorithm recovers from that.
+Persistence had lower MAPE in 20 of 24 city–horizon comparisons. XGBoost had lower MAPE for Delhi at 1 and 3 days and Kolkata at 1 and 14 days. These are point estimates from historical backtests.
 
 ### What I would do next
 
-Add meteorological covariates, which is the single change most likely to move
-long-horizon skill. Extend to a live data feed so the forecasts concern
-tomorrow rather than a historical hold-out. And forecast the pollutants
-themselves rather than freezing them, which is the main structural limit on
-the current recursive approach.
+Test whether weather inputs improve held-out accuracy over persistence and the AQI-only model. A live-data version would also need an up-to-date observation feed.
 """)
     st.caption(
         "Full write-up, including the five headline findings and their evidence, "
@@ -586,6 +564,24 @@ if result is None:
     )
 else:
     fdf = result["forecast"]
+    last_date = result["last_date"].strftime("%d %B %Y")
+    first_forecast = fdf["date"].min()
+    last_forecast = fdf["date"].max()
+    forecast_period = first_forecast.strftime("%d %B %Y")
+    if first_forecast != last_forecast:
+        forecast_period += f" to {last_forecast:%d %B %Y}"
+
+    if use_synthetic:
+        forecast_label = "Forecast demo with simulated data"
+        source = f"The input series includes simulated AQI and ends on {last_date}."
+    elif last_forecast.date() < pd.Timestamp.today().date():
+        forecast_label = "Historical forecast demo"
+        source = f"The last observed AQI reading is from {last_date}."
+    else:
+        forecast_label = "AQI forecast"
+        source = f"The last observed AQI reading is from {last_date}."
+
+    st.info(f"**{forecast_label}** · {source} Model predictions cover {forecast_period}.")
 
     fig, ax = plt.subplots(figsize=(14, 5))
     actual = df[df["city"] == forecast_city].dropna(subset=["aqi"]).tail(60)
@@ -595,8 +591,8 @@ else:
             color="crimson", label="Model forecast", markersize=4, linewidth=2)
     ax.plot(pd.to_datetime(fdf["date"]), fdf["persistence"], "--",
             color="gray", label="Persistence baseline", linewidth=2)
-    ax.axvline(x=actual["date"].max(), color="gray", linestyle=":", alpha=0.6)
-    ax.set_title(f"{forecast_city}: {horizon_days}-day AQI forecast vs baseline")
+    ax.axvline(x=result["last_date"], color="gray", linestyle=":", alpha=0.6)
+    ax.set_title(f"{forecast_city}: {forecast_label.lower()} vs baseline")
     ax.set_xlabel("Date")
     ax.set_ylabel("AQI")
     ax.legend()
@@ -604,9 +600,9 @@ else:
     fig.autofmt_xdate()
     st.pyplot(fig)
     st.caption(
-        f"Blue is what actually happened over the last 60 days. Red is the "
-        f"forecast for the next {horizon_days} days; grey is the baseline. "
-        "Where red sits close to grey, the model is adding little."
+        "Blue shows up to 60 input readings before the forecast. Red shows "
+        "model predictions for the dates above. Grey carries the final input "
+        "AQI forward as the baseline."
     )
 
     st.subheader("Measured accuracy, by how far ahead")
@@ -649,9 +645,9 @@ else:
         pred = row["prediction"]
         day = pd.to_datetime(row["date"]).strftime("%Y-%m-%d")
         if pred > 200:
-            st.warning(f"⚠️ **{day}**: AQI {pred:.0f} — poor air quality expected")
+            st.warning(f"⚠️ **{day}**: AQI {pred:.0f} — model projection in the Poor AQI category")
         elif pred > 100:
-            st.info(f"ℹ️ **{day}**: AQI {pred:.0f} — moderate air quality expected")
+            st.info(f"ℹ️ **{day}**: AQI {pred:.0f} — model projection in the Moderate AQI category")
 
 st.markdown("---")
 st.markdown(

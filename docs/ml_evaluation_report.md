@@ -1,69 +1,22 @@
-# ML Evaluation Report
+# AQI forecast evaluation
 
-## Summary
+The reported figures come from the [checked-in backtest](../data/backtest_results.json). The benchmark compares direct per-horizon XGBoost, persistence, and seasonal climatology across six cities. Each expanding-window fold fits on data before its 90-day test block. The three methods are scored on the same forecast-origin and horizon pairs.
 
-XGBoost regression models trained for 6 major Indian cities achieve **MAPE of 0.8–3.2%** on time-based holdout (post-2019 data). Models significantly outperform naive baselines (moving average, seasonal naive) which average 16–64% MAPE.
+## Mean absolute percentage error
 
-## Model Performance
+Each cell shows XGBoost MAPE / persistence MAPE in percent. Lower is better.
 
-| City | Dataset | XGBoost RMSE | XGBoost MAPE | Best Model | Training Samples |
-|------|---------|-------------|-------------|------------|-----------------|
-| Delhi | 2009 days | 2.7 | 1.0% | Random Forest | 1451 |
-| Mumbai | 2009 days | 6.7 | 2.9% | XGBoost | 227 |
-| Bengaluru | 2009 days | 0.9 | 0.8% | Random Forest | 1362 |
-| Chennai | 2009 days | 1.6 | 0.9% | Random Forest | 1336 |
-| Hyderabad | 2006 days | 0.9 | 0.9% | Random Forest | 1332 |
-| Kolkata | 814 days | 6.9 | 3.2% | XGBoost | 206 |
+| City | 1 day | 3 days | 7 days | 14 days |
+|---|---:|---:|---:|---:|
+| Delhi | 15.07 / 16.25 | 30.61 / 31.30 | 37.02 / 36.27 | 47.14 / 39.79 |
+| Mumbai | 13.28 / 13.12 | 36.27 / 24.66 | 33.24 / 26.78 | 46.30 / 31.13 |
+| Bengaluru | 11.22 / 10.03 | 17.08 / 15.40 | 18.61 / 17.52 | 21.37 / 19.21 |
+| Chennai | 22.86 / 17.77 | 41.46 / 26.55 | 47.62 / 30.66 | 49.02 / 32.64 |
+| Hyderabad | 14.44 / 12.66 | 32.02 / 24.41 | 35.32 / 30.45 | 41.28 / 31.95 |
+| Kolkata | 17.33 / 17.47 | 39.01 / 27.49 | 36.39 / 30.67 | 36.93 / 38.27 |
 
-## Key Findings
+Persistence had lower MAPE in 20 of 24 city–horizon comparisons. XGBoost had lower MAPE for Delhi at 1 and 3 days and Kolkata at 1 and 14 days. These are point estimates from historical backtests. The largest one-day improvement was in Delhi, where XGBoost reduced MAPE from 16.25% to 15.07% (1.18 percentage points across 360 scored forecasts).
 
-### Data Quality Impact
-- **Mumbai** and **Kolkata** have critically low training sample counts (227 and 206) due to sparse AQI records. Despite this, XGBoost still achieves 2.9% and 3.2% MAPE respectively — a testament to the predictive power of PM2.5-based features.
-- Cities with >1300 training samples (Delhi, Bengaluru, Chennai, Hyderabad) achieve sub-1% MAPE, indicating the model performs best with 4+ years of daily data.
+The saved JSON also reports RMSE, climatology MAPE, and the number of scored forecasts for each comparison. The previous evaluation used features with target leakage. Its error figures are superseded by this benchmark.
 
-### Model Comparison
-- **Random Forest** edges out XGBoost on RMSE for well-sampled cities but has comparable MAPE.
-- **Moving Average** (7-day window) performs reasonably as a baseline (12–25% MAPE).
-- **Seasonal Naive** (same-day-last-year) is the weakest performer (31–64% MAPE) reflecting high inter-annual AQI variability.
-- Prophet was excluded from evaluation due to row count mismatch with the feature-engineered dataset; it remains available for standalone long-term trend forecasting via `lib/models.py`.
-
-### Feature Engineering Impact
-- 66 features generated per city including lags (1, 2, 3, 7 day), rolling windows (3, 7, 30 day), cyclical temporal features, pollutant interactions, and city normalization.
-- Sparse features (nh3, nox, benzene, toluene, xylene) are automatically dropped per-city when >80% missing.
-- Remaining NaN values are imputed with training-set median, preserving all rows.
-
-### Hardest Cities to Predict
-1. **Kolkata** — MAPE 3.2%. Limited data (814 total days) and higher AQI variance.
-2. **Mumbai** — MAPE 2.9%. Sparse training samples despite 2009 total days (only 227 with non-NaN features after lag creation).
-3. **Delhi** — MAPE 1.0%. High absolute AQI values (mean ~180) mean small absolute errors.
-
-### Easiest Cities to Predict
-1. **Bengaluru** — RMSE 0.9, MAPE 0.8%. Low variability, abundant data.
-2. **Hyderabad** — RMSE 0.9, MAPE 0.9%. Consistent seasonal patterns.
-3. **Chennai** — RMSE 1.6, MAPE 0.9%. Moderate, predictable AQI.
-
-## Architecture
-
-```
-lib/
-  feature_engineering.py   — 6 transformation functions + pipeline
-  ml_pipeline.py           — Dataset builder, time split, feature selection
-  model_training.py        — 5 model trainers (MA, SN, XGB, RF, Prophet)
-  model_evaluation.py      — Cross-city eval, error analysis, seasonal breakdown
-  forecasting_service.py   — Train/save/load/predict, dashboard integration
-```
-
-## Known Limitations
-
-1. **No real data beyond 2020**: Training uses only CPCB data (2015–2020). Test set (post-2019) is only ~1 year.
-2. **Mumbai/Kolkata data sparsity**: Only 227/206 training rows after feature engineering. Results may not generalize.
-3. **Naive future prediction**: `predict_future()` uses last-known features recursively rather than true multi-step forecasting.
-4. **No hyperparameter tuning**: Default XGBoost params used for consistency across cities.
-
-## Recommendations
-
-1. Extend real data via OpenAQ API (2020–2024) for better test-set evaluation.
-2. Add hyperparameter tuning (Optuna/Ray Tune) for city-specific optimization.
-3. Replace `predict_future()` with direct forecasting (iterated or direct multi-step).
-4. Investigate hybrid model: Prophet for trend + XGBoost for residuals.
-5. Add SHAP explanations for AQI predictions (what drives poor air quality days).
+The bundled forecasts are historical demonstrations anchored to observed CPCB data through July 2020. Synthetic data through 2024 can be enabled separately.

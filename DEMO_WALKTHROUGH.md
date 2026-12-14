@@ -6,14 +6,7 @@ A scripted flow to show the system to recruiters, interviewers, or stakeholders.
 
 ## Setup
 
-```bash
-# Already running? Skip this.
-git clone https://github.com/PaddyCH96/india-aqi-forecasting.git
-cd india-air-quality
-docker compose up --build
-# Wait 30s for seed + dashboard startup
-open http://localhost:8501
-```
+Open the [hosted dashboard](https://india-aqi-forecasting-ujpesuvlw7zjgysapt8ff8.streamlit.app) or follow the [local setup](README.md#local-setup) with the bundled SQLite database.
 
 ---
 
@@ -27,7 +20,7 @@ open http://localhost:8501
 
 ## Flow (:15–:45) — City Comparison Insight
 
-> "The first thing you notice: **Delhi is in a different league**. Its average AQI is 259 — that's 2.7× higher than the next worst city. Most Indian cities average in the 'Moderate' range, but Delhi sits firmly in 'Poor' territory year-round. This isn't incremental — it's a fundamentally different pollution regime."
+> "The first thing you notice: **Delhi is in a different league**. Its average AQI in this data is about 260 versus about 141 for Kolkata."
 
 **Action:** Scroll down to the city ranking bar chart. Point to Delhi's bar vs Kolkata/Bengaluru. Then click Page 2 (Historical Trends).
 
@@ -43,15 +36,15 @@ open http://localhost:8501
 
 ## Flow (1:15–1:40) — ML Forecast
 
-> "This is the forecasting page. I trained XGBoost models per city with 66 engineered features — lags, rolling windows, seasonal cycles, pollutant interactions. For Bengaluru, the model achieves **0.8% MAPE** — meaning it predicts AQI within 1% of actual values. Even Mumbai, which has 61% missing data, gets to 2.9% MAPE. **Data quality is the constraint, not model choice.**"
+> "This is a historical forecast demonstration using CPCB data through July 2020. In Delhi, XGBoost posted 15.07% one-day backtest error against 16.25% for persistence. At 14 days the baseline performed better. Across the full benchmark, persistence led in 20 of 24 comparisons."
 
-**Action:** Click Page 6 (Forecasting). Select Bengaluru. Set horizon to 72h. Click "Train Model" (or show pre-trained). Point out the confidence bands and the comparison against historical data.
+**Action:** Scroll to AQI Forecasting, select Delhi, and set the horizon to 3 days. Show the observed readings, model forecast, and persistence line. Use the backtest table to compare model and baseline errors.
 
 ---
 
 ## Flow (1:45–2:00) — Key Insight + Close
 
-> "The most actionable insight from this project: **PM2.5 alone predicts AQI with r=0.97**. You don't need 12 pollutants — you need one good PM2.5 sensor and calendar features. And Mumbai's 61% data gap shows that India's financial capital is making policy decisions with less data than any other major city. **Better monitoring would improve forecasting more than a better algorithm would.**"
+> "The PM2.5 and AQI correlation is a same-day relationship. I evaluated forecast performance separately using held-out observations and a simple baseline."
 
 **Action:** Click Page 3 (Pollutant Drill-Down). Show the correlation heatmap — point to PM2.5 ↔ AQI at 0.97. Then stop.
 
@@ -59,7 +52,7 @@ open http://localhost:8501
 
 ## Summary for Interviewer
 
-> "I built this as a complete data project: ingestion from government CSVs and APIs, data quality auditing with provenance tracking, 15-function EDA library, 5-model ML pipeline with feature engineering, an interactive dashboard, and a REST API — all Dockerized and tested (144 tests, 95% coverage). The code, case study, and insights are all on GitHub."
+> "I built this as a complete data project: ingestion from government CSVs and APIs, data quality auditing with provenance tracking, 15-function EDA library, 5-model ML pipeline with feature engineering, an interactive dashboard, and a REST API — with Docker and automated checks. The code, case study, and insights are all on GitHub."
 
 ---
 
@@ -73,4 +66,4 @@ open http://localhost:8501
 | Architecture | `docs/architecture.md` |
 | Data quality audit | `docs/data_quality_report.md` |
 | EDA findings | `docs/eda_report.md` |
-| Run live demo | `docker compose up --build` |
+| Run live demo | [Hosted dashboard](https://india-aqi-forecasting-ujpesuvlw7zjgysapt8ff8.streamlit.app) |

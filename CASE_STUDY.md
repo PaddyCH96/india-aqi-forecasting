@@ -46,7 +46,7 @@ A system that can ingest, clean, analyze, and forecast air quality data turns a 
 - **Mumbai** has only 38.6% AQI coverage — worst of any city. 61% of days have no reading.
 - **Xylene** is 61% missing across all cities — dropped from modeling.
 - **AQI bucket labels** perfectly match computed values — zero errors.
-- **PM2.5** explains 97% of AQI variance — a single sensor covers most predictive power.
+- **PM2.5** had a same-day correlation of 0.97 with AQI in the exploratory analysis. That statistic measures association in the observed data.
 - After feature engineering (lags, rolling windows), Mumbai goes from 2,009 daily rows to only 227 usable training samples.
 
 **Data provenance:** Every row is flagged `is_synthetic` (True/False) with a `data_source` column. All queries default to real data only — synthetic must be explicitly opted into.
@@ -65,11 +65,11 @@ Built a 6-page interactive dashboard covering:
 3. **Pollutant Drill-Down** — Per-pollutant distributions, correlation matrices
 4. **City Deep-Dive** — Single-city analysis with year-over-year comparisons
 5. **Data Quality** — Missing data heatmaps, completeness warnings
-6. **Forecasting** — ML-based predictions with confidence intervals
+6. **Forecasting** — historical XGBoost forecasts compared with persistence
 
 **Key analytical findings from EDA:**
 
-- **Delhi is an outlier** — mean AQI 259.5, which is 2.7× higher than the next city (Kolkata, 140.6). Its winter AQI averages ~350.
+- **Delhi is an outlier** — mean AQI 259.5, which is about 1.85× as high than the next city (Kolkata, 140.6). Its winter AQI averages ~350.
 - **70% of days** across all cities fall in "Moderate" or worse category. Only 16.4% of days are "Satisfactory" or better.
 - **Winter is 1.5–2.5× worse** than summer for northern cities, but only ~1.3× for southern cities — a geographically determined pattern.
 - **Weekend AQI is 5–10% lower** across most cities, strongest in traffic-dominated Delhi and Mumbai.
@@ -77,55 +77,23 @@ Built a 6-page interactive dashboard covering:
 
 ---
 
-## The ML System
+## Forecasting benchmark
 
-### Architecture
+Each forecast horizon has its own XGBoost model. The evaluation uses expanding training windows and 90-day held-out blocks. For every forecast origin, XGBoost, persistence (carry forward the last AQI), and seasonal climatology are scored on the same observations. The earlier evaluation leaked the target through same-day normalization and rolling features. The corrected benchmark uses information available at the forecast origin.
 
-```
-engineered features → time-based split → NaN handling → model training → evaluation → forecast
-```
+Persistence had lower MAPE in 20 of 24 city–horizon comparisons. XGBoost had lower MAPE for Delhi at 1 and 3 days and Kolkata at 1 and 14 days. These are point estimates from historical backtests.
 
-- **5 model types:** Moving Average, Seasonal Naive, XGBoost, Random Forest, Prophet
-- **66 features per city:** lags (1/2/3/7d), rolling stats (3/7/30d), cyclical seasonals, pollutant interactions, city normalization
-- **NaN strategy:** auto-drop features >80% missing per-city, median imputation for the rest
-- **All models per city** — no cross-city transfer (Delhi ≠ Bengaluru)
-- **6 models on disk**, ready for dashboard inference
+Delhi had the largest one-day improvement, with 15.07% model MAPE versus 16.25% for persistence. At 14 days the Delhi model reached 47.14%, versus 39.79% for persistence. See the [evaluation report](docs/ml_evaluation_report.md) and [saved results](data/backtest_results.json).
 
-### Results
-
-| City | Training Days | XGBoost RMSE | MAPE | Best Model |
-|------|:------------:|:-----------:|:----:|:----------:|
-| Bengaluru | 1,362 | 0.9 | **0.8%** | Random Forest |
-| Hyderabad | 1,332 | 0.9 | **0.9%** | Random Forest |
-| Chennai | 1,336 | 1.6 | **0.9%** | Random Forest |
-| Delhi | 1,451 | 2.7 | **1.0%** | Random Forest |
-| Mumbai | 227 | 6.7 | **2.9%** | XGBoost |
-| Kolkata | 206 | 6.9 | **3.2%** | XGBoost |
-
-### What the numbers mean
-
-**Data quality determines accuracy, not model choice.** Cities with >1,300 training samples consistently achieve sub-1% MAPE regardless of whether we use XGBoost or Random Forest. Mumbai and Kolkata — the cities with the worst monitoring — have 3–4× higher error even with the same algorithm. The single highest-ROI improvement for this system is better data collection, not a better model.
-
-Baselines confirm the ML adds value: Moving Average achieves 12–25% MAPE, Seasonal Naive 31–64%. The feature engineering pipeline (66 features) is what separates XGBoost from naive approaches.
-
----
-
-## Key Results
-
-1. **XGBoost achieves 0.8–3.2% MAPE** across 6 cities — 10–20× better than naive baselines
-2. **Delhi's mean AQI (259.5) is 2.7× higher** than the next worst major city — it's in a different pollution regime entirely
-3. **Mumbai has a monitoring crisis** — 61.4% of daily AQI records are missing, making it the hardest city to model
-4. **PM2.5 alone predicts AQI with r=0.97** — the other 11 pollutants add marginal value for forecasting
-5. **Winter pollution penalty is geographically determined** — 2.5× in the north, 1.3× in the south — national policies miss this
+The bundled forecasts are historical demonstrations anchored to observed CPCB data through July 2020. Synthetic data through 2024 can be enabled separately.
 
 ---
 
 ## System Architecture
 
 ```
-OpenAQ API ──┐
-Open-Meteo   ─┼──► seed_data.py ──► PostgreSQL ──┬──► Dashboards (Streamlit :8501)
-CPCB CSVs   ─┘                                    ├──► REST API (FastAPI :8000)
+CPCB CSVs ──► seed_data.py ──► PostgreSQL ──┬──► Dashboard (Streamlit :8501)
+                                          ├──► REST API (FastAPI :8000)
                                                    └──► ML Pipeline ──► Forecast
                                                         │
                                                     lib/feature_engineering.py
@@ -137,16 +105,15 @@ CPCB CSVs   ─┘                                    ├──► REST API (Fas
 
 **Tech stack:** Python (+ Prophet, XGBoost, scikit-learn) · PostgreSQL · Streamlit · FastAPI · Docker · GitHub Actions · pytest
 
-**144 tests** across 9 files, all passing. Ruff-clean. 95% code coverage.
+[CI](https://github.com/PaddyCH96/india-aqi-forecasting/actions/workflows/test.yml) runs pytest, builds Docker, and checks API output against the dashboard’s bundled forecast values.
 
 ---
 
 ## Limitations
 
 - **No real data beyond 2020** — CPCB dataset ends July 2020. Synthetic data extends to 2024 for demo purposes but is AQI-only (no multi-pollutant).
-- **Mumbai and Kolkata** have <250 usable training samples — models for these cities have wider confidence intervals.
-- **Future prediction** uses last-known features rather than true multi-step forecasting — adequate for the dashboard but not production-grade.
-- **No weather regressors** — temperature, wind, and humidity would improve accuracy but aren't in the current data.
+- **Missing observations** reduce usable training and evaluation data.
+- **Weather variables** are absent from the current model. Their effect on forecast skill remains unmeasured.
 - **No hyperparameter tuning** — default XGBoost parameters were used for consistency.
 
 ---
@@ -155,7 +122,7 @@ CPCB CSVs   ─┘                                    ├──► REST API (Fas
 
 1. **OpenAQ extension** — fetch 2020–2024 real data to replace synthetic and extend test sets
 2. **Hyperparameter tuning** per city (Optuna/Ray Tune)
-3. **Multi-step forecasting** — replace naive `predict_future()` with proper iterated forecasting
+3. **Forecast uncertainty** — evaluate interval coverage on held-out blocks
 4. **SHAP explanations** — explain individual high-AQI predictions
 5. **Weather integration** — add temperature/humidity/wind from Open-Meteo
 6. **Station-level models** — leverage 108K station-day records for finer-grained predictions
