@@ -523,7 +523,6 @@ with tab_h:
 # PAGE 6: FORECASTING
 # ═══════════════════════════════════════════════════════════════════
 st.header("6️⃣ AQI Forecasting")
-st.caption("The bundled demo uses historical CPCB data through July 2020. Synthetic data through 2024 is optional.")
 
 if not FORECASTING_AVAILABLE:
     st.warning(
@@ -565,7 +564,24 @@ if result is None:
     )
 else:
     fdf = result["forecast"]
-    st.caption(f"Forecast origin: {result['last_date']:%Y-%m-%d} (last observed AQI).")
+    last_date = result["last_date"].strftime("%d %B %Y")
+    first_forecast = fdf["date"].min()
+    last_forecast = fdf["date"].max()
+    forecast_period = first_forecast.strftime("%d %B %Y")
+    if first_forecast != last_forecast:
+        forecast_period += f" to {last_forecast:%d %B %Y}"
+
+    if use_synthetic:
+        forecast_label = "Forecast demo with simulated data"
+        source = f"The input series includes simulated AQI and ends on {last_date}."
+    elif last_forecast.date() < pd.Timestamp.today().date():
+        forecast_label = "Historical forecast demo"
+        source = f"The last observed AQI reading is from {last_date}."
+    else:
+        forecast_label = "AQI forecast"
+        source = f"The last observed AQI reading is from {last_date}."
+
+    st.info(f"**{forecast_label}** · {source} Model predictions cover {forecast_period}.")
 
     fig, ax = plt.subplots(figsize=(14, 5))
     actual = df[df["city"] == forecast_city].dropna(subset=["aqi"]).tail(60)
@@ -576,7 +592,7 @@ else:
     ax.plot(pd.to_datetime(fdf["date"]), fdf["persistence"], "--",
             color="gray", label="Persistence baseline", linewidth=2)
     ax.axvline(x=result["last_date"], color="gray", linestyle=":", alpha=0.6)
-    ax.set_title(f"{forecast_city}: {horizon_days}-day AQI forecast vs baseline")
+    ax.set_title(f"{forecast_city}: {forecast_label.lower()} vs baseline")
     ax.set_xlabel("Date")
     ax.set_ylabel("AQI")
     ax.legend()
@@ -584,9 +600,9 @@ else:
     fig.autofmt_xdate()
     st.pyplot(fig)
     st.caption(
-        f"Blue is what actually happened over the last 60 days. Red is the "
-        f"forecast for the next {horizon_days} days; grey is the baseline. "
-        "Where red sits close to grey, the model is adding little."
+        "Blue shows up to 60 input readings before the forecast. Red shows "
+        "model predictions for the dates above. Grey carries the final input "
+        "AQI forward as the baseline."
     )
 
     st.subheader("Measured accuracy, by how far ahead")
@@ -629,9 +645,9 @@ else:
         pred = row["prediction"]
         day = pd.to_datetime(row["date"]).strftime("%Y-%m-%d")
         if pred > 200:
-            st.warning(f"⚠️ **{day}**: AQI {pred:.0f} — poor air quality expected")
+            st.warning(f"⚠️ **{day}**: AQI {pred:.0f} — model projection in the Poor AQI category")
         elif pred > 100:
-            st.info(f"ℹ️ **{day}**: AQI {pred:.0f} — moderate air quality expected")
+            st.info(f"ℹ️ **{day}**: AQI {pred:.0f} — model projection in the Moderate AQI category")
 
 st.markdown("---")
 st.markdown(
