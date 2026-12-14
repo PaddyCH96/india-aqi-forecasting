@@ -10,6 +10,7 @@ Pages:
 """
 
 import os
+from importlib import reload
 import sys
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -54,10 +55,14 @@ from lib.analysis import (
 FORECASTING_AVAILABLE = True
 FORECASTING_IMPORT_ERROR = ""
 try:
-    from lib.forecasting_service import (
-        get_short_range_forecast,
-        load_backtest_results,
-    )
+    from lib import forecasting_service
+
+    # Streamlit reruns can keep the pre-deploy module in the Python process.
+    # Refresh it only when the deployed dashboard needs the missing entry point.
+    if not hasattr(forecasting_service, "get_short_range_forecast"):
+        reload(forecasting_service)
+    get_short_range_forecast = forecasting_service.get_short_range_forecast
+    load_backtest_results = forecasting_service.load_backtest_results
 except Exception as _exc:  # noqa: BLE001
     FORECASTING_AVAILABLE = False
     FORECASTING_IMPORT_ERROR = f"{type(_exc).__name__}: {_exc}"
