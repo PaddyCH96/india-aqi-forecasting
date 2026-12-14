@@ -98,8 +98,10 @@ def evaluate_horizon(features, base_columns, weather_columns, horizon):
         })
 
         for name, columns in (("aqi_only", base_columns), ("aqi_weather", all_columns)):
-            splits = prepare_ml_data(X.loc[train, columns], y[train], X.loc[test, columns], y[test])
-            result = train_xgboost(*splits, params={"n_jobs": 2})
+            X_train, X_test, y_train, y_test = prepare_ml_data(
+                X.loc[train, columns], y[train], X.loc[test, columns], y[test]
+            )
+            result = train_xgboost(X_train, y_train, X_test, y_test, params={"n_jobs": 2})
             scored[name] = result["predictions"].clip(min=0)
         scored_blocks.append(scored)
 
