@@ -16,7 +16,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       - name: Cache pip
         uses: actions/cache@v4
@@ -41,3 +41,18 @@ jobs:
         with:
           name: coverage-report
           path: coverage.xml
+
+      - name: Build Docker image
+        run: docker build --tag india-aqi:ci .
+
+      - name: Smoke-test Docker image
+        run: |
+          set -euo pipefail
+          trap 'docker logs aqi-dashboard; docker logs aqi-api; docker rm -f aqi-dashboard aqi-api' EXIT
+          db_url=sqlite:////app/data/aqi_demo.db
+          docker run -d --name aqi-dashboard -e AQI_DB_URL="$db_url" -p 127.0.0.1:8501:8501 india-aqi:ci
+          docker run -d --name aqi-api -e AQI_DB_URL="$db_url" -p 127.0.0.1:8000:8000 india-aqi:ci \
+            uvicorn scripts.api:app --host 0.0.0.0 --port 8000
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:8501/_stcore/health
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:8000/health --output "$RUNNER_TEMP/aqi-health.json"
+          python -c 'import json, sys; health = json.load(open(sys.argv[1])); assert health["status"] == "ok" and health["real_rows"] > 0, health' "$RUNNER_TEMP/aqi-health.json"
