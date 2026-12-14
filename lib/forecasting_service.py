@@ -233,7 +233,9 @@ def forecast_with_baseline(
     history = load_city_pollutants(engine, city, use_synthetic=use_synthetic)
     if history.empty or history[target].notna().sum() < 400:
         return None
-    history = history.copy()
+    # Anchor the forecast and its baseline to the same last observed AQI.
+    last_observation = history.loc[history[target].notna(), "date"].iloc[-1]
+    history = history.loc[history["date"] <= last_observation].copy()
     history["city"] = city
 
     feat = build_feature_pipeline(history, target=target)
@@ -355,3 +357,30 @@ def load_precomputed_forecast(city: str, days: int) -> dict | None:
     except Exception as exc:  # noqa: BLE001
         logger.warning("Could not read precomputed forecast: %s", exc)
         return None
+
+def get_short_range_forecast(
+    city: str,
+    days: int = 7,
+    use_synthetic: bool = False,
+    engine=None,
+) -> dict | None:
+    """Serve the same AQI forecast to the dashboard and the API."""
+    if engine is None:
+        engine = get_engine()
+
+    result = None
+    demo_path = os.path.join(os.path.dirname(MODEL_DIR), "data", "aqi_demo.db")
+    if (
+        not use_synthetic
+        and engine.url.get_backend_name() == "sqlite"
+        and engine.url.database
+        and os.path.realpath(engine.url.database) == os.path.realpath(demo_path)
+    ):
+        result = load_precomputed_forecast(city, days)
+
+    if result is None or list(result["forecast"]["horizon"]) != list(range(1, days + 1)):
+        result = forecast_with_baseline(city, days=days, use_synthetic=use_synthetic, engine=engine)
+
+    if result is None or list(result["forecast"]["horizon"]) != list(range(1, days + 1)):
+        return None
+    return result
